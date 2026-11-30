@@ -751,6 +751,11 @@ function eventFromSheetRow(header, row) {
   };
 }
 
+// Reject explicitly online-only formats. Keep hybrid events only when the text
+// also states that in-person attendance is available.
+const ONLINE_ONLY_EVENT_PATTERN = /(オンライン(?:(?:のみ|限定|参加のみ|形式)|(?:で|での|による)?(?:開催|実施|配信|セミナー))|ウェビナー|webinar|ウェブセミナー|Zoom(?:のみ|(?:で|での|による)?(?:開催|配信|ウェビナー))|Microsoft Teams(?:で|での|による)?(?:開催|配信)|Google Meet(?:で|での|による)?(?:開催|配信)|Webex(?:で|での|による)?(?:開催|配信)|(?:ライブ|動画)?配信のみ|録画配信|完全オンライン|フルオンライン|リモート(?:開催|のみ)|Web開催|online[- ]only|virtual[- ]only|remote[- ]only)/i;
+const IN_PERSON_OR_HYBRID_EVENT_PATTERN = /(?:ハイブリッド(?:開催|形式|参加|イベント)|現地(?:開催|参加)|対面(?:開催|参加)|オフライン(?:開催|参加)|会場(?:開催|参加))(?!\s*(?:ではない|ではなく|なし|不可|できません))/i;
+
 function screenEvent(event, masters = null) {
   const text = [
     event.name,
@@ -771,6 +776,16 @@ function screenEvent(event, masters = null) {
       priority: "低",
       reason: "会場・住所が確認できず、会場開催として扱えないため",
       memo: distanceMemo(event),
+    };
+  }
+
+  const onlineFormat = text.match(ONLINE_ONLY_EVENT_PATTERN)?.[0] || "";
+  if (onlineFormat && !IN_PERSON_OR_HYBRID_EVENT_PATTERN.test(text)) {
+    return {
+      decision: "除外",
+      priority: "低",
+      reason: "オンライン専用の開催形式は現地参加できないため",
+      memo: `オンライン形式: ${onlineFormat}`,
     };
   }
 
